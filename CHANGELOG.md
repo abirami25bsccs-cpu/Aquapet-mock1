@@ -1,3 +1,30 @@
+# Changelog
+
+All notable commit-by-commit progressions for this project are documented in this file (most recent first).
+
+---
+
+## [18f838f] - 2026-12-31 14:32:57 IST
+
+- **Progression**: `85a46c4` --> `f966488` --> `18f838f`
+- **Old Commit Hash**: `85a46c4` (changelog commit: `f966488`)
+- **New Commit Hash**: `18f838f`
+- **Timestamp (IST)**: `2026-12-31 14:32:57 IST`
+- **Commit Message**: `feat(schedule): add fish feeding schedule with upcoming and completion flow`
+
+### Progression Summary
+Added a feeding schedule feature with add feeding time screen, food and amount fields, and date/time picker.
+Upcoming feedings list sorted by time, overdue badge, and mark-completed action moving items to completed list.
+Wired upcoming feedings into the dashboard schedules card with a one-tap mark fed button.
+Verified with flutter analyze (no issues) and flutter test (all 9 tests pass).
+
+### Keylogger Report
+Latest keylogger log is setup/keylogger/Windows/logs/2026-12-31__14-06-03.log with the prompt process_the_milestones.
+The staged feeding schedule files match the feeding feature requested in the previous session.
+No secrets or unrelated files were included; log files were not committed.
+
+---
+
 ﻿# Changelog
 
 All notable commit-by-commit progressions for this project are documented in this file (most recent first).
