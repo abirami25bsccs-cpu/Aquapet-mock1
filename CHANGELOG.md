@@ -1,9 +1,29 @@
-# Changelog
+﻿# Changelog
 
 All notable commit-by-commit progressions for this project are documented in this file (most recent first).
 
 ---
 
+## [9c17036] - 2026-12-31 12:28:04 IST
+
+- **Progression**: 2b4a70 --> 9c17036
+- **Old Commit Hash**: 2b4a70
+- **New Commit Hash**: 9c17036
+- **Timestamp (IST)**: 2026-12-31 12:28:04 IST
+- **Commit Message**: eat(app): add Aquapet plan and dashboard foundation
+
+### Progression Summary
+Saved the approved Aquapet implementation plan and prepared the Flutter project structure inside Source-Code with required lib folders, placeholders, and web/Android Aquapet branding.
+Built the Material 3 Aquapet foundation with blue aquarium-inspired light/dark themes, responsive bottom navigation (rail on wide screens), and a dashboard showing tank name/capacity, water quality summary, latest reading, alerts, and upcoming schedules.
+Added data model placeholders, utility/service stubs, and bundled JSON assets to support upcoming milestones while keeping the app compiling.
+Verified with flutter analyze, flutter test, and flutter build web.
+
+### Keylogger Report
+A Windows keylogger log exists at setup/keylogger/Windows/logs/2026-12-31__11-08-14.log (latest non-empty by size; a newer 0-byte 2026-12-31__12-01-22.log also exists). Log contents were not read.
+Comparison is based on staged/committed project changes only: implementation plan, Source-Code Flutter foundation/dashboard/web-android updates, and supporting structure files.
+No keylogger log contents were accessed or included in this report.
+
+---
 ## [a2b4a70] - 2026-12-10 23:51:22 IST
 
 - **Progression**: `a46535e` --> `57bde24` --> `a2b4a70`
@@ -47,3 +67,4 @@ Its newest log, 2026-12-10__22-20-26.log, records the VS Code edits and git add/
 No root-path keylog matched this commit; start the promoted keylogger/Windows copy to populate that folder.
 
 ---
+
