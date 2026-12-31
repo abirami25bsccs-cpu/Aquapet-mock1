@@ -4,6 +4,26 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [95c96a2] - 2026-12-31 14:52:55 IST
+
+- **Progression**: `b9671c5` --> `3905c5c` --> `95c96a2`
+- **Old Commit Hash**: `b9671c5` (changelog commit: `3905c5c`)
+- **New Commit Hash**: `95c96a2`
+- **Timestamp (IST)**: `2026-12-31 14:52:55 IST`
+- **Commit Message**: `fix(android): apply Kotlin plugin for release build`
+
+### Progression Summary
+Applied the org.jetbrains.kotlin.android plugin in android/app/build.gradle.kts so the kotlin compilerOptions block resolves.
+Release APK build now succeeds with flutter build apk --release (50.0 MB).
+No Dart code changed; analyze and tests remain clean.
+
+### Keylogger Report
+Latest keylogger log is setup/keylogger/Windows/logs/2026-12-31__14-06-03.log with the prompt process_the_milestones.
+The fix matches the release build requirement of milestone M6.
+No log files or secrets were committed.
+
+---
+
 ## [b9671c5] - 2026-12-31 14:49:27 IST
 
 - **Progression**: `18f838f` --> `7b4bd53` --> `b9671c5`
