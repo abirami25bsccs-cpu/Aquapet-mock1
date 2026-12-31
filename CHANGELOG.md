@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [06a6406] - 2026-12-31 19:04:59 IST
+
+- **Progression**: `867f759` --> `06a6406`
+- **Old Commit Hash**: `867f759`
+- **New Commit Hash**: `06a6406`
+- **Timestamp (IST)**: `2026-12-31 19:04:59 IST`
+- **Commit Message**: `chore: update session keylogger log`
+
+### Progression Summary
+Updated the session keylogger log for the latest cleanup and preview work.
+No Dart source files changed in this commit.
+The greatest folder is now a plain local folder instead of a gitlink.
+Release APK and AAB changes remain local and were not committed.
+
+### Keylogger Report
+Latest log setup/keylogger/Windows/logs/2026-12-31__18-02-54.log records the request that the fish compatibility feature is missing.
+This commit records that session log only.
+No secrets or unrelated files were included.
+
+---
+
 ## [36814bb] - 2026-12-31 18:13:32 IST
 
 - **Progression**: `dddaecb` --> `36814bb`
