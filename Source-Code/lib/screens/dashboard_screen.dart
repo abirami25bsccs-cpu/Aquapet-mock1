@@ -1,6 +1,7 @@
 ﻿import 'package:material_ui/material_ui.dart';
 
 import '../widgets/common/theme_mode_button.dart';
+import '../services/alerts/water_quality_alert_service.dart';
 import '../services/storage/reading_store.dart';
 import 'parameters/add_water_reading_screen.dart';
 import 'parameters/parameter_history_screen.dart';
@@ -43,20 +44,28 @@ class DashboardScreen extends StatelessWidget {
           builder: (context, _) {
             final latest = ReadingStore.instance.latest;
             final readingsCount = ReadingStore.instance.readings.length;
-            final waterQuality = _qualityLabel(latest);
-            final waterQualityNote = _qualityNote(latest);
+            final overallLevel = WaterQualityAlertService.overallLevel(latest);
+            final waterQuality = WaterQualityAlertService.qualityLabel(latest);
+            final waterQualityNote = WaterQualityAlertService.qualityNote(latest);
             final latestReadingTime = latest == null ? 'No readings yet' : _fmtDateTime(context, latest.loggedAt);
+            final parameterStatuses = WaterQualityAlertService.statuses(latest);
             final latestReadings = [
-              _Reading(label: 'Temp', value: latest?.temperatureC == null ? '--' : '${latest!.temperatureC!.toStringAsFixed(1)} °C', ok: _tempOk(latest?.temperatureC)),
-              _Reading(label: 'pH', value: latest?.ph == null ? '--' : latest!.ph!.toStringAsFixed(2), ok: _phOk(latest?.ph)),
-              _Reading(label: 'Ammonia', value: latest?.ammoniaPpm == null ? '--' : '${latest!.ammoniaPpm!.toStringAsFixed(2)} ppm', ok: _ammoniaOk(latest?.ammoniaPpm)),
-              _Reading(label: 'Status', value: waterQuality, ok: waterQuality == 'Good'),
+              ...parameterStatuses.map(
+                (s) => _Reading(label: s.label, value: s.value, level: s.level, safeRange: s.safeRange),
+              ),
+              _Reading(label: 'Status', value: waterQuality, level: overallLevel, safeRange: 'Overall water quality'),
             ];
 
-            const alerts = [
-              _AlertItem('Nitrate rising slowly', 'Do a 20% water change this week.', Icons.warning_amber_rounded, false),
-              _AlertItem('Filter check due', 'Rinse filter media in tank water.', Icons.build_circle_outlined, false),
-            ];
+            final alerts = WaterQualityAlertService.evaluate(latest)
+                .map(
+                  (a) => _AlertItem(
+                    a.title,
+                    a.detail,
+                    a.level == WaterAlertLevel.danger ? Icons.error_outline_rounded : Icons.warning_amber_rounded,
+                    a.level,
+                  ),
+                )
+                .toList();
             const schedules = [
               _ScheduleItem('Water change', 'Tomorrow, 9:00 AM', Icons.water_drop_outlined),
               _ScheduleItem('Water test', 'Fri, 6:00 PM', Icons.science_outlined),
@@ -163,7 +172,7 @@ class DashboardScreen extends StatelessWidget {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(child: _WaterQualityCard(waterQuality: waterQuality, note: waterQualityNote)),
+                      Expanded(child: _WaterQualityCard(level: overallLevel, waterQuality: waterQuality, note: waterQualityNote)),
                       const SizedBox(width: 16),
                       Expanded(child: _LatestReadingCard(time: latestReadingTime, readings: latestReadings, onViewHistory: () {
                         Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ParameterHistoryScreen()));
@@ -171,7 +180,7 @@ class DashboardScreen extends StatelessWidget {
                     ],
                   )
                 else ...[
-                  _WaterQualityCard(waterQuality: waterQuality, note: waterQualityNote),
+                  _WaterQualityCard(level: overallLevel, waterQuality: waterQuality, note: waterQualityNote),
                   const SizedBox(height: 14),
                   _LatestReadingCard(time: latestReadingTime, readings: latestReadings, onViewHistory: () {
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ParameterHistoryScreen()));
@@ -203,7 +212,13 @@ class DashboardScreen extends StatelessWidget {
                   children: [
                     const _StatCard(icon: Icons.water_drop_outlined, label: 'Tank capacity', value: tankCapacity, color: Color(0xFFD7F0F5), onColor: Color(0xFF0A5D73)),
                     _StatCard(icon: Icons.science_outlined, label: 'Readings saved', value: '$readingsCount', color: colors.tertiaryContainer, onColor: colors.onTertiaryContainer),
-                    _StatCard(icon: Icons.notifications_active_outlined, label: 'Active alerts', value: '${alerts.length}', color: colors.secondaryContainer, onColor: colors.onSecondaryContainer),
+                    _StatCard(
+                      icon: Icons.notifications_active_outlined,
+                      label: 'Active alerts',
+                      value: '${alerts.length}',
+                      color: overallLevel == WaterAlertLevel.danger ? const Color(0xFFFADBD8) : colors.secondaryContainer,
+                      onColor: overallLevel == WaterAlertLevel.danger ? const Color(0xFFB3261E) : colors.onSecondaryContainer,
+                    ),
                     _StatCard(icon: Icons.event_note_outlined, label: 'Upcoming', value: '${schedules.length}', color: colors.surfaceContainerHighest, onColor: colors.onSurface),
                   ],
                 ),
@@ -215,23 +230,6 @@ class DashboardScreen extends StatelessWidget {
     );
   }
 
-  static bool _phOk(double? v) => v != null && v >= 6.5 && v <= 7.8;
-  static bool _ammoniaOk(double? v) => v != null && v <= 0.02;
-  static bool _tempOk(double? v) => v != null && v >= 22 && v <= 28;
-
-  static String _qualityLabel(dynamic log) {
-    if (log == null) return 'No data';
-    final ok = _phOk(log.ph) && _ammoniaOk(log.ammoniaPpm) && _tempOk(log.temperatureC);
-    return ok ? 'Good' : 'Attention';
-  }
-
-  static String _qualityNote(dynamic log) {
-    if (log == null) return 'Log your first water reading to see aquarium health insights.';
-    final ok = _phOk(log.ph) && _ammoniaOk(log.ammoniaPpm) && _tempOk(log.temperatureC);
-    return ok
-        ? 'Latest pH, ammonia, and temperature are within a healthy range.'
-        : 'One or more readings need attention. Check pH, ammonia, or temperature.';
-  }
 }
 
 class _Pill extends StatelessWidget {
@@ -256,7 +254,8 @@ class _Pill extends StatelessWidget {
 }
 
 class _WaterQualityCard extends StatelessWidget {
-  const _WaterQualityCard({required this.waterQuality, required this.note});
+  const _WaterQualityCard({required this.level, required this.waterQuality, required this.note});
+  final WaterAlertLevel level;
   final String waterQuality;
   final String note;
 
@@ -264,9 +263,24 @@ class _WaterQualityCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final isGood = waterQuality.toLowerCase() == 'good';
-    final isNoData = waterQuality.toLowerCase() == 'no data';
-    final statusColor = isGood ? const Color(0xFF2E9B7A) : (isNoData ? colors.outline : const Color(0xFFF4B24C));
+    final statusColor = switch (level) {
+      WaterAlertLevel.normal => const Color(0xFF2E9B7A),
+      WaterAlertLevel.warning => const Color(0xFFF4B24C),
+      WaterAlertLevel.danger => const Color(0xFFE06262),
+      WaterAlertLevel.unknown => colors.outline,
+    };
+    final progress = switch (level) {
+      WaterAlertLevel.normal => 0.86,
+      WaterAlertLevel.warning => 0.55,
+      WaterAlertLevel.danger => 0.25,
+      WaterAlertLevel.unknown => 0.1,
+    };
+    final stability = switch (level) {
+      WaterAlertLevel.normal => 'Stable',
+      WaterAlertLevel.warning => 'Needs attention',
+      WaterAlertLevel.danger => 'At risk',
+      WaterAlertLevel.unknown => 'Waiting for data',
+    };
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(20),
@@ -275,7 +289,7 @@ class _WaterQualityCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(Icons.shield_outlined, color: colors.primary),
+                Icon(level == WaterAlertLevel.danger ? Icons.gpp_bad_outlined : Icons.shield_outlined, color: statusColor),
                 const SizedBox(width: 10),
                 Expanded(child: Text('Water quality summary', style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
                 Container(
@@ -290,10 +304,10 @@ class _WaterQualityCard extends StatelessWidget {
             const SizedBox(height: 14),
             ClipRRect(
               borderRadius: BorderRadius.circular(999),
-              child: LinearProgressIndicator(value: isNoData ? 0.1 : (isGood ? 0.86 : 0.55), minHeight: 8, backgroundColor: colors.surfaceContainerHighest, color: statusColor),
+              child: LinearProgressIndicator(value: progress, minHeight: 8, backgroundColor: colors.surfaceContainerHighest, color: statusColor),
             ),
             const SizedBox(height: 8),
-            Text('Overall stability: ${isGood ? "Stable" : (isNoData ? "Waiting for data" : "Needs attention")}', style: text.bodySmall?.copyWith(color: colors.onSurfaceVariant)),
+            Text('Overall stability: $stability', style: text.bodySmall?.copyWith(color: colors.onSurfaceVariant)),
           ],
         ),
       ),
@@ -302,10 +316,11 @@ class _WaterQualityCard extends StatelessWidget {
 }
 
 class _Reading {
-  const _Reading({required this.label, required this.value, required this.ok});
+  const _Reading({required this.label, required this.value, required this.level, required this.safeRange});
   final String label;
   final String value;
-  final bool ok;
+  final WaterAlertLevel level;
+  final String safeRange;
 }
 
 class _LatestReadingCard extends StatelessWidget {
@@ -318,6 +333,7 @@ class _LatestReadingCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    final hasDanger = readings.any((r) => r.level == WaterAlertLevel.danger);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(20),
@@ -333,31 +349,36 @@ class _LatestReadingCard extends StatelessWidget {
               ],
             ),
             Text(time, style: text.bodySmall?.copyWith(color: colors.onSurfaceVariant)),
+            if (hasDanger) ...[
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE06262).withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFE06262).withValues(alpha: 0.35)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.error_outline_rounded, size: 18, color: Color(0xFFE06262)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Dangerous reading detected — check alerts below.',
+                        style: text.bodySmall?.copyWith(color: const Color(0xFFB3261E), fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 12),
             Wrap(
               spacing: 10,
               runSpacing: 10,
               children: [
                 for (final r in readings)
-                  Container(
-                    width: 150,
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: colors.surfaceContainerLow,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.5)),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(r.label, style: text.bodySmall?.copyWith(color: colors.onSurfaceVariant)),
-                        const SizedBox(height: 4),
-                        Text(r.value, style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-                        const SizedBox(height: 4),
-                        Text(r.ok ? 'Normal' : 'Check', style: text.labelSmall?.copyWith(color: r.ok ? const Color(0xFF2E9B7A) : const Color(0xFFE06262), fontWeight: FontWeight.w700)),
-                      ],
-                    ),
-                  ),
+                  _ReadingTile(reading: r),
               ],
             ),
           ],
@@ -367,12 +388,76 @@ class _LatestReadingCard extends StatelessWidget {
   }
 }
 
+class _ReadingTile extends StatelessWidget {
+  const _ReadingTile({required this.reading});
+  final _Reading reading;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final isDanger = reading.level == WaterAlertLevel.danger;
+    final isWarning = reading.level == WaterAlertLevel.warning;
+    final accentColor = switch (reading.level) {
+      WaterAlertLevel.danger => const Color(0xFFE06262),
+      WaterAlertLevel.warning => const Color(0xFFF4B24C),
+      WaterAlertLevel.normal => const Color(0xFF2E9B7A),
+      WaterAlertLevel.unknown => colors.outline,
+    };
+    final background = isDanger
+        ? const Color(0xFFE06262).withValues(alpha: 0.12)
+        : isWarning
+            ? const Color(0xFFF4B24C).withValues(alpha: 0.10)
+            : colors.surfaceContainerLow;
+    final borderColor = isDanger || isWarning ? accentColor.withValues(alpha: 0.45) : colors.outlineVariant.withValues(alpha: 0.5);
+    final icon = switch (reading.level) {
+      WaterAlertLevel.danger => Icons.error_rounded,
+      WaterAlertLevel.warning => Icons.warning_amber_rounded,
+      WaterAlertLevel.normal => Icons.check_circle_outline_rounded,
+      WaterAlertLevel.unknown => Icons.help_outline_rounded,
+    };
+
+    return Container(
+      width: 150,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: borderColor, width: isDanger ? 1.6 : 1),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text(reading.label, style: text.bodySmall?.copyWith(color: colors.onSurfaceVariant))),
+              if (isDanger || isWarning) Icon(icon, size: 16, color: accentColor),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            reading.value,
+            style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: isDanger ? const Color(0xFFB3261E) : null),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            reading.level.label,
+            style: text.labelSmall?.copyWith(color: accentColor, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 2),
+          Text('Safe: ${reading.safeRange}', style: text.labelSmall?.copyWith(color: colors.onSurfaceVariant)),
+        ],
+      ),
+    );
+  }
+}
+
 class _AlertItem {
-  const _AlertItem(this.title, this.subtitle, this.icon, this.critical);
+  const _AlertItem(this.title, this.subtitle, this.icon, this.level);
   final String title;
   final String subtitle;
   final IconData icon;
-  final bool critical;
+  final WaterAlertLevel level;
 }
 
 class _AlertsCard extends StatelessWidget {
@@ -383,6 +468,7 @@ class _AlertsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    final dangerCount = alerts.where((a) => a.level == WaterAlertLevel.danger).length;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(20),
@@ -391,27 +477,47 @@ class _AlertsCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(Icons.notifications_active_outlined, color: colors.primary),
+                Icon(dangerCount > 0 ? Icons.error_outline_rounded : Icons.notifications_active_outlined,
+                    color: dangerCount > 0 ? const Color(0xFFE06262) : colors.primary),
                 const SizedBox(width: 10),
                 Expanded(child: Text('Active alerts', style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
-                _CountBadge(count: alerts.length),
+                _CountBadge(count: alerts.length, danger: dangerCount > 0),
               ],
             ),
             const SizedBox(height: 8),
+            if (alerts.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Text(
+                  'No water quality alerts. All logged parameters are within safe ranges.',
+                  style: text.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
+                ),
+              ),
             for (final a in alerts) ...[
               const SizedBox(height: 8),
               Container(
                 padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: colors.surfaceContainerLow, borderRadius: BorderRadius.circular(16)),
+                decoration: BoxDecoration(
+                  color: a.level == WaterAlertLevel.danger
+                      ? const Color(0xFFE06262).withValues(alpha: 0.10)
+                      : const Color(0xFFF4B24C).withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: a.level == WaterAlertLevel.danger
+                        ? const Color(0xFFE06262).withValues(alpha: 0.40)
+                        : const Color(0xFFF4B24C).withValues(alpha: 0.30),
+                  ),
+                ),
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(a.icon, color: a.critical ? const Color(0xFFE06262) : const Color(0xFFF4B24C)),
+                    Icon(a.icon, color: a.level == WaterAlertLevel.danger ? const Color(0xFFE06262) : const Color(0xFFF4B24C)),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(a.title, style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w600)),
+                          Text(a.title, style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w700, color: a.level == WaterAlertLevel.danger ? const Color(0xFFB3261E) : null)),
                           const SizedBox(height: 2),
                           Text(a.subtitle, style: text.bodySmall?.copyWith(color: colors.onSurfaceVariant)),
                         ],
@@ -481,15 +587,22 @@ class _SchedulesCard extends StatelessWidget {
 }
 
 class _CountBadge extends StatelessWidget {
-  const _CountBadge({required this.count});
+  const _CountBadge({required this.count, required this.danger});
   final int count;
+  final bool danger;
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(color: colors.secondaryContainer, borderRadius: BorderRadius.circular(999)),
-      child: Text('$count', style: TextStyle(color: colors.onSecondaryContainer, fontWeight: FontWeight.w700)),
+      decoration: BoxDecoration(
+        color: danger ? const Color(0xFFE06262).withValues(alpha: 0.16) : colors.secondaryContainer,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        '$count',
+        style: TextStyle(color: danger ? const Color(0xFFB3261E) : colors.onSecondaryContainer, fontWeight: FontWeight.w700),
+      ),
     );
   }
 }
