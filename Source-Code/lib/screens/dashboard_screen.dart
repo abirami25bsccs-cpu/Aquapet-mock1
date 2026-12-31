@@ -2,6 +2,7 @@
 
 import '../widgets/common/theme_mode_button.dart';
 import '../services/alerts/water_quality_alert_service.dart';
+import '../services/storage/feeding_store.dart';
 import '../services/storage/reading_store.dart';
 import 'parameters/add_water_reading_screen.dart';
 import 'parameters/parameter_history_screen.dart';
@@ -26,6 +27,11 @@ class DashboardScreen extends StatelessWidget {
     return '$date, $time';
   }
 
+  void _markFeedingCompleted(BuildContext context, String id) {
+    FeedingStore.instance.markCompleted(id);
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Feeding marked as completed')));
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
@@ -40,7 +46,7 @@ class DashboardScreen extends StatelessWidget {
         final medium = constraints.maxWidth >= 680;
 
         return AnimatedBuilder(
-          animation: ReadingStore.instance,
+          animation: Listenable.merge([ReadingStore.instance, FeedingStore.instance]),
           builder: (context, _) {
             final latest = ReadingStore.instance.latest;
             final readingsCount = ReadingStore.instance.readings.length;
@@ -66,10 +72,12 @@ class DashboardScreen extends StatelessWidget {
                   ),
                 )
                 .toList();
-            const schedules = [
-              _ScheduleItem('Water change', 'Tomorrow, 9:00 AM', Icons.water_drop_outlined),
-              _ScheduleItem('Water test', 'Fri, 6:00 PM', Icons.science_outlined),
-              _ScheduleItem('Feeding', 'Today, 8:00 PM', Icons.restaurant_outlined),
+            final schedules = [
+              const _ScheduleItem('Water change', 'Tomorrow, 9:00 AM', Icons.water_drop_outlined),
+              const _ScheduleItem('Water test', 'Fri, 6:00 PM', Icons.science_outlined),
+              ...FeedingStore.instance.upcoming.map(
+                (f) => _ScheduleItem(f.title, _fmtDateTime(context, f.scheduledAt), Icons.restaurant_outlined, feedingId: f.id),
+              ),
             ];
 
             return ListView(
@@ -193,13 +201,13 @@ class DashboardScreen extends StatelessWidget {
                     children: [
                       Expanded(child: _AlertsCard(alerts: alerts)),
                       const SizedBox(width: 16),
-                      Expanded(child: _SchedulesCard(schedules: schedules, onViewAll: onOpenSchedule)),
+                      Expanded(child: _SchedulesCard(schedules: schedules, onViewAll: onOpenSchedule, onMarkFed: (id) => _markFeedingCompleted(context, id))),
                     ],
                   )
                 else ...[
                   _AlertsCard(alerts: alerts),
                   const SizedBox(height: 14),
-                  _SchedulesCard(schedules: schedules, onViewAll: onOpenSchedule),
+                  _SchedulesCard(schedules: schedules, onViewAll: onOpenSchedule, onMarkFed: (id) => _markFeedingCompleted(context, id)),
                 ],
                 const SizedBox(height: 18),
                 GridView.count(
@@ -535,16 +543,18 @@ class _AlertsCard extends StatelessWidget {
 }
 
 class _ScheduleItem {
-  const _ScheduleItem(this.title, this.when, this.icon);
+  const _ScheduleItem(this.title, this.when, this.icon, {this.feedingId});
   final String title;
   final String when;
   final IconData icon;
+  final String? feedingId;
 }
 
 class _SchedulesCard extends StatelessWidget {
-  const _SchedulesCard({required this.schedules, required this.onViewAll});
+  const _SchedulesCard({required this.schedules, required this.onViewAll, required this.onMarkFed});
   final List<_ScheduleItem> schedules;
   final VoidCallback onViewAll;
+  final ValueChanged<String> onMarkFed;
 
   @override
   Widget build(BuildContext context) {
@@ -575,8 +585,14 @@ class _SchedulesCard extends StatelessWidget {
                 ),
                 title: Text(s.title, style: const TextStyle(fontWeight: FontWeight.w600)),
                 subtitle: Text(s.when),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: onViewAll,
+                trailing: s.feedingId == null
+                    ? const Icon(Icons.chevron_right)
+                    : IconButton(
+                        tooltip: 'Mark feeding as completed',
+                        icon: const Icon(Icons.check_circle_outline_rounded, color: Color(0xFF2E9B7A)),
+                        onPressed: () => onMarkFed(s.feedingId!),
+                      ),
+                onTap: s.feedingId == null ? onViewAll : null,
               ),
             ],
           ],
