@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../models/inhabitant.dart';
 import '../../models/tank.dart';
 import '../../services/alerts/water_quality_alert_service.dart';
 import '../../services/storage/inhabitant_store.dart';
 import '../../services/storage/reading_store.dart';
 import '../../services/storage/tank_store.dart';
+import '../../utils/fish_compatibility.dart';
 import '../../widgets/common/empty_state_card.dart';
 import 'inhabitant_form_screen.dart';
 import 'tank_form_screen.dart';
@@ -181,9 +183,111 @@ class TankDetailScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                   ],
+                const SizedBox(height: 8),
+                _CompatibilityCard(tank: tank, inhabitants: inhabitants),
               ],
             );
           },
+        ),
+      ),
+    );
+  }
+}
+
+class _CompatibilityCard extends StatelessWidget {
+  const _CompatibilityCard({required this.tank, required this.inhabitants});
+
+  final Tank tank;
+  final List<Inhabitant> inhabitants;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final result = FishCompatibilityService.check(tank: tank, inhabitants: inhabitants);
+    final (label, color, icon) = switch (result.level) {
+      CompatibilityLevel.compatible => ('Compatible', colors.primary, Icons.check_circle_outline),
+      CompatibilityLevel.warning => ('Warning', colors.tertiary, Icons.warning_amber_rounded),
+      CompatibilityLevel.conflict => ('Conflict', colors.error, Icons.error_outline),
+      CompatibilityLevel.unknown => ('Check manually', colors.outline, Icons.help_outline),
+    };
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.balance_outlined, color: colors.primary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Fish compatibility',
+                    style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                ),
+                Chip(
+                  avatar: Icon(icon, size: 18, color: color),
+                  label: Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w700)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            if (result.issues.isEmpty && result.unknownNames.isEmpty)
+              Text(
+                inhabitants.isEmpty
+                    ? 'Add fish to check if they can live together.'
+                    : 'All tracked inhabitants look compatible in this tank.',
+                style: text.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
+              )
+            else ...[
+              for (final issue in result.issues)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        issue.level == CompatibilityLevel.conflict
+                            ? Icons.error_outline
+                            : Icons.warning_amber_rounded,
+                        size: 18,
+                        color: issue.level == CompatibilityLevel.conflict ? colors.error : colors.tertiary,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text(issue.message, style: text.bodyMedium)),
+                    ],
+                  ),
+                ),
+              if (result.unknownNames.isNotEmpty)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.info_outline, size: 18, color: colors.outline),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Not in the built-in list: ${result.unknownNames.join(', ')}. Check these before adding.',
+                        style: text.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
+                      ),
+                    ),
+                  ],
+                ),
+            ],
+            if (result.suggestions.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text('Tank mates to consider', style: text.labelLarge?.copyWith(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final species in result.suggestions.take(6)) Chip(label: Text(species.name)),
+                ],
+              ),
+            ],
+          ],
         ),
       ),
     );
