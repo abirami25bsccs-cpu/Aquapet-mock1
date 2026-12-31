@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [b9671c5] - 2026-12-31 14:49:27 IST
+
+- **Progression**: `18f838f` --> `7b4bd53` --> `b9671c5`
+- **Old Commit Hash**: `18f838f` (changelog commit: `7b4bd53`)
+- **New Commit Hash**: `b9671c5`
+- **Timestamp (IST)**: `2026-12-31 14:49:27 IST`
+- **Commit Message**: `feat(app): add tank management, maintenance tasks, guide, settings and reminders`
+
+### Progression Summary
+Implemented M2 tank management with persistent tank store, add/edit/delete, tank detail, and inhabitant CRUD.
+Implemented M4 maintenance tasks with add/edit/delete, overdue badges, completion logging, and recurring due dates.
+Implemented M5 offline guide from bundled JSON, settings screen (theme, units, reminders, data reset), and M6 in-app due reminders.
+Persisted tanks, readings, tasks, inhabitants, feeding and preferences; flutter analyze clean and all 12 tests pass.
+
+### Keylogger Report
+Latest keylogger log is setup/keylogger/Windows/logs/2026-12-31__14-06-03.log with the prompt process_the_milestones.
+The committed files cover the remaining milestone plan items requested in that prompt.
+No log files or secrets were committed.
+
+---
+
 ## [18f838f] - 2026-12-31 14:32:57 IST
 
 - **Progression**: `85a46c4` --> `f966488` --> `18f838f`
