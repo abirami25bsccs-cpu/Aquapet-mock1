@@ -4,6 +4,26 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [46ce97e] - 2026-12-31 17:20:00 IST
+
+- **Progression**: `eb39bac` --> `1cfd68e` --> `46ce97e`
+- **Old Commit Hash**: `eb39bac` (changelog commit: `1cfd68e`)
+- **New Commit Hash**: `46ce97e`
+- **Timestamp (IST)**: `2026-12-31 17:20:00 IST`
+- **Commit Message**: `chore(release): add aquapet 1.0.0 apk and aab via Git LFS`
+
+### Progression Summary
+Configured Git LFS tracking for *.apk and *.aab in .gitattributes.
+Added release build artifacts apk/aquapet-1.0.0.apk and apk/aquapet-1.0.0.aab via Git LFS.
+No Source-Code Dart files were modified.
+
+### Keylogger Report
+Latest keylogger log is setup/keylogger/Windows/logs/2026-12-31__17-13-59.log noting that the APK files were not pushed yet.
+This commit tracks and pushes both release binaries via Git LFS so they upload reliably to GitHub.
+No secrets or unrelated files were included.
+
+---
+
 ## [eb39bac] - 2026-12-31 15:46:00 IST
 
 - **Progression**: `95c96a2` --> `a2281d3` --> `eb39bac`
