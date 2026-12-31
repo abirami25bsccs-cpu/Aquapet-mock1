@@ -3,6 +3,7 @@
 import '../widgets/common/theme_mode_button.dart';
 import '../services/storage/reading_store.dart';
 import 'parameters/add_water_reading_screen.dart';
+import 'parameters/parameter_history_screen.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({
@@ -164,13 +165,17 @@ class DashboardScreen extends StatelessWidget {
                     children: [
                       Expanded(child: _WaterQualityCard(waterQuality: waterQuality, note: waterQualityNote)),
                       const SizedBox(width: 16),
-                      Expanded(child: _LatestReadingCard(time: latestReadingTime, readings: latestReadings)),
+                      Expanded(child: _LatestReadingCard(time: latestReadingTime, readings: latestReadings, onViewHistory: () {
+                        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ParameterHistoryScreen()));
+                      })),
                     ],
                   )
                 else ...[
                   _WaterQualityCard(waterQuality: waterQuality, note: waterQualityNote),
                   const SizedBox(height: 14),
-                  _LatestReadingCard(time: latestReadingTime, readings: latestReadings),
+                  _LatestReadingCard(time: latestReadingTime, readings: latestReadings, onViewHistory: () {
+                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ParameterHistoryScreen()));
+                  }),
                 ],
                 const SizedBox(height: 20),
                 if (wide)
@@ -304,9 +309,10 @@ class _Reading {
 }
 
 class _LatestReadingCard extends StatelessWidget {
-  const _LatestReadingCard({required this.time, required this.readings});
+  const _LatestReadingCard({required this.time, required this.readings, required this.onViewHistory});
   final String time;
   final List<_Reading> readings;
+  final VoidCallback onViewHistory;
 
   @override
   Widget build(BuildContext context) {
@@ -323,10 +329,11 @@ class _LatestReadingCard extends StatelessWidget {
                 Icon(Icons.science_outlined, color: colors.primary),
                 const SizedBox(width: 10),
                 Expanded(child: Text('Latest reading', style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
-                Flexible(child: Text(time, textAlign: TextAlign.right, style: text.bodySmall?.copyWith(color: colors.onSurfaceVariant))),
+                TextButton(onPressed: onViewHistory, child: const Text('History')),
               ],
             ),
-            const SizedBox(height: 14),
+            Text(time, style: text.bodySmall?.copyWith(color: colors.onSurfaceVariant)),
+            const SizedBox(height: 12),
             Wrap(
               spacing: 10,
               runSpacing: 10,
