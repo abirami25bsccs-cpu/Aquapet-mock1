@@ -1,0 +1,9 @@
+﻿{
+  "safe_ranges": {
+    "temperature_c": {"min": 22, "max": 28},
+    "ph": {"min": 6.5, "max": 7.5},
+    "ammonia_ppm": {"min": 0, "max": 0},
+    "nitrite_ppm": {"min": 0, "max": 0},
+    "nitrate_ppm": {"min": 0, "max": 40}
+  }
+}
