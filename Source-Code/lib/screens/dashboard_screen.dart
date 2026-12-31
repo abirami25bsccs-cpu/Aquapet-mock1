@@ -1,6 +1,8 @@
 ﻿import 'package:material_ui/material_ui.dart';
 
 import '../widgets/common/theme_mode_button.dart';
+import '../services/storage/reading_store.dart';
+import 'parameters/add_water_reading_screen.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({
@@ -16,187 +18,214 @@ class DashboardScreen extends StatelessWidget {
   final ThemeMode themeMode;
   final ValueChanged<ThemeMode> onThemeModeChanged;
 
+  String _fmtDateTime(BuildContext context, DateTime dt) {
+    final date = '${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
+    final time = TimeOfDay.fromDateTime(dt).format(context);
+    return '$date, $time';
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
 
-    // Sample data (will be replaced by real tank data in Milestone 2/3).
     const tankName = 'Living Room Reef';
     const tankCapacity = '120 L';
-    const waterQuality = 'Good';
-    const waterQualityNote = 'Parameters are within safe range.';
-    const latestReadingTime = 'Today, 7:30 AM';
-    const latestReadings = [
-      _Reading(label: 'Temp', value: '26.2°C', ok: true),
-      _Reading(label: 'pH', value: '7.2', ok: true),
-      _Reading(label: 'Ammonia', value: '0 ppm', ok: true),
-      _Reading(label: 'Nitrate', value: '18 ppm', ok: true),
-    ];
-    const alerts = [
-      _AlertItem('Nitrate rising slowly', 'Do a 20% water change this week.', Icons.warning_amber_rounded, false),
-      _AlertItem('Filter check due', 'Rinse filter media in tank water.', Icons.build_circle_outlined, false),
-    ];
-    const schedules = [
-      _ScheduleItem('Water change', 'Tomorrow, 9:00 AM', Icons.water_drop_outlined),
-      _ScheduleItem('Water test', 'Fri, 6:00 PM', Icons.science_outlined),
-      _ScheduleItem('Feeding', 'Today, 8:00 PM', Icons.restaurant_outlined),
-    ];
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= 980;
         final medium = constraints.maxWidth >= 680;
 
-        return ListView(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
-          children: [
-            Row(
+        return AnimatedBuilder(
+          animation: ReadingStore.instance,
+          builder: (context, _) {
+            final latest = ReadingStore.instance.latest;
+            final readingsCount = ReadingStore.instance.readings.length;
+            final waterQuality = _qualityLabel(latest);
+            final waterQualityNote = _qualityNote(latest);
+            final latestReadingTime = latest == null ? 'No readings yet' : _fmtDateTime(context, latest.loggedAt);
+            final latestReadings = [
+              _Reading(label: 'Temp', value: latest?.temperatureC == null ? '--' : '${latest!.temperatureC!.toStringAsFixed(1)} °C', ok: _tempOk(latest?.temperatureC)),
+              _Reading(label: 'pH', value: latest?.ph == null ? '--' : latest!.ph!.toStringAsFixed(2), ok: _phOk(latest?.ph)),
+              _Reading(label: 'Ammonia', value: latest?.ammoniaPpm == null ? '--' : '${latest!.ammoniaPpm!.toStringAsFixed(2)} ppm', ok: _ammoniaOk(latest?.ammoniaPpm)),
+              _Reading(label: 'Status', value: waterQuality, ok: waterQuality == 'Good'),
+            ];
+
+            const alerts = [
+              _AlertItem('Nitrate rising slowly', 'Do a 20% water change this week.', Icons.warning_amber_rounded, false),
+              _AlertItem('Filter check due', 'Rinse filter media in tank water.', Icons.build_circle_outlined, false),
+            ];
+            const schedules = [
+              _ScheduleItem('Water change', 'Tomorrow, 9:00 AM', Icons.water_drop_outlined),
+              _ScheduleItem('Water test', 'Fri, 6:00 PM', Icons.science_outlined),
+              _ScheduleItem('Feeding', 'Today, 8:00 PM', Icons.restaurant_outlined),
+            ];
+
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
               children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(color: colors.primaryContainer, borderRadius: BorderRadius.circular(14)),
-                  child: Icon(Icons.water, color: colors.onPrimaryContainer),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(color: colors.primaryContainer, borderRadius: BorderRadius.circular(14)),
+                      child: Icon(Icons.water, color: colors.onPrimaryContainer),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Aquapet', style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800)),
+                          const SizedBox(height: 2),
+                          Text('Your calm, healthy aquarium companion', style: text.bodyLarge?.copyWith(color: colors.onSurfaceVariant)),
+                        ],
+                      ),
+                    ),
+                    ThemeModeButton(themeMode: themeMode, onChanged: onThemeModeChanged),
+                  ],
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                const SizedBox(height: 20),
+                Container(
+                  padding: EdgeInsets.all(wide ? 24 : 20),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [colors.primary, const Color(0xFF00A6B5), colors.tertiary.withValues(alpha: 0.9)],
+                    ),
+                    borderRadius: BorderRadius.circular(28),
+                    boxShadow: [BoxShadow(color: colors.primary.withValues(alpha: 0.22), blurRadius: 24, offset: const Offset(0, 10))],
+                  ),
+                  child: Wrap(
+                    spacing: 24,
+                    runSpacing: 18,
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Text('Aquapet', style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800)),
-                      const SizedBox(height: 2),
-                      Text('Your calm, healthy aquarium companion', style: text.bodyLarge?.copyWith(color: colors.onSurfaceVariant)),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 620),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('FEATURED TANK', style: text.labelLarge?.copyWith(color: Colors.white70, fontWeight: FontWeight.w700, letterSpacing: 1.1)),
+                            const SizedBox(height: 10),
+                            Text(tankName, style: text.headlineSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
+                            const SizedBox(height: 8),
+                            const Wrap(
+                              spacing: 10,
+                              runSpacing: 10,
+                              children: [
+                                _Pill(icon: Icons.straighten, label: 'Capacity: $tankCapacity'),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            _Pill(icon: Icons.favorite, label: 'Health: $waterQuality'),
+                            const SizedBox(height: 14),
+                            Text(waterQualityNote, style: text.bodyLarge?.copyWith(color: Colors.white.withValues(alpha: 0.92))),
+                            const SizedBox(height: 18),
+                            Wrap(
+                              spacing: 10,
+                              runSpacing: 10,
+                              children: [
+                                FilledButton.icon(
+                                  onPressed: () async {
+                                    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AddWaterReadingScreen()));
+                                  },
+                                  style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: colors.primary),
+                                  icon: const Icon(Icons.add_rounded),
+                                  label: const Text('Log reading'),
+                                ),
+                                OutlinedButton.icon(
+                                  onPressed: onOpenSchedule,
+                                  style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white70)),
+                                  icon: const Icon(Icons.event_available_outlined),
+                                  label: const Text('View schedule'),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        width: 132,
+                        height: 132,
+                        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.14), shape: BoxShape.circle),
+                        child: const Icon(Icons.bubble_chart_rounded, color: Colors.white, size: 74),
+                      ),
                     ],
                   ),
                 ),
-                ThemeModeButton(themeMode: themeMode, onChanged: onThemeModeChanged),
-              ],
-            ),
-            const SizedBox(height: 20),
-
-            // Featured tank overview
-            Container(
-              padding: EdgeInsets.all(wide ? 24 : 20),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [colors.primary, const Color(0xFF00A6B5), colors.tertiary.withValues(alpha: 0.9)],
+                const SizedBox(height: 22),
+                if (wide)
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: _WaterQualityCard(waterQuality: waterQuality, note: waterQualityNote)),
+                      const SizedBox(width: 16),
+                      Expanded(child: _LatestReadingCard(time: latestReadingTime, readings: latestReadings)),
+                    ],
+                  )
+                else ...[
+                  _WaterQualityCard(waterQuality: waterQuality, note: waterQualityNote),
+                  const SizedBox(height: 14),
+                  _LatestReadingCard(time: latestReadingTime, readings: latestReadings),
+                ],
+                const SizedBox(height: 20),
+                if (wide)
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: _AlertsCard(alerts: alerts)),
+                      const SizedBox(width: 16),
+                      Expanded(child: _SchedulesCard(schedules: schedules, onViewAll: onOpenSchedule)),
+                    ],
+                  )
+                else ...[
+                  _AlertsCard(alerts: alerts),
+                  const SizedBox(height: 14),
+                  _SchedulesCard(schedules: schedules, onViewAll: onOpenSchedule),
+                ],
+                const SizedBox(height: 18),
+                GridView.count(
+                  crossAxisCount: wide ? 4 : (medium ? 2 : 2),
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  mainAxisSpacing: 12,
+                  crossAxisSpacing: 12,
+                  childAspectRatio: wide ? 1.5 : 1.35,
+                  children: [
+                    const _StatCard(icon: Icons.water_drop_outlined, label: 'Tank capacity', value: tankCapacity, color: Color(0xFFD7F0F5), onColor: Color(0xFF0A5D73)),
+                    _StatCard(icon: Icons.science_outlined, label: 'Readings saved', value: '$readingsCount', color: colors.tertiaryContainer, onColor: colors.onTertiaryContainer),
+                    _StatCard(icon: Icons.notifications_active_outlined, label: 'Active alerts', value: '${alerts.length}', color: colors.secondaryContainer, onColor: colors.onSecondaryContainer),
+                    _StatCard(icon: Icons.event_note_outlined, label: 'Upcoming', value: '${schedules.length}', color: colors.surfaceContainerHighest, onColor: colors.onSurface),
+                  ],
                 ),
-                borderRadius: BorderRadius.circular(28),
-                boxShadow: [BoxShadow(color: colors.primary.withValues(alpha: 0.22), blurRadius: 24, offset: const Offset(0, 10))],
-              ),
-              child: Wrap(
-                spacing: 24,
-                runSpacing: 18,
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 620),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('FEATURED TANK', style: text.labelLarge?.copyWith(color: Colors.white70, fontWeight: FontWeight.w700, letterSpacing: 1.1)),
-                        const SizedBox(height: 10),
-                        Text(tankName, style: text.headlineSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 10,
-                          runSpacing: 10,
-                          children: [
-                            _Pill(icon: Icons.straighten, label: 'Capacity: '),
-                            _Pill(icon: Icons.favorite, label: 'Health: '),
-                          ],
-                        ),
-                        const SizedBox(height: 14),
-                        Text(waterQualityNote, style: text.bodyLarge?.copyWith(color: Colors.white.withValues(alpha: 0.92))),
-                        const SizedBox(height: 18),
-                        Wrap(
-                          spacing: 10,
-                          runSpacing: 10,
-                          children: [
-                            FilledButton.icon(
-                              onPressed: onOpenTanks,
-                              style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: colors.primary),
-                              icon: const Icon(Icons.water_drop_outlined),
-                              label: const Text('View tanks'),
-                            ),
-                            OutlinedButton.icon(
-                              onPressed: onOpenSchedule,
-                              style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white70)),
-                              icon: const Icon(Icons.event_available_outlined),
-                              label: const Text('View schedule'),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    width: 132,
-                    height: 132,
-                    decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.14), shape: BoxShape.circle),
-                    child: const Icon(Icons.bubble_chart_rounded, color: Colors.white, size: 74),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 22),
-
-            // Water quality summary + latest reading
-            if (wide)
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: _WaterQualityCard(waterQuality: waterQuality, note: waterQualityNote)),
-                  const SizedBox(width: 16),
-                  Expanded(child: _LatestReadingCard(time: latestReadingTime, readings: latestReadings)),
-                ],
-              )
-            else ...[
-              _WaterQualityCard(waterQuality: waterQuality, note: waterQualityNote),
-              const SizedBox(height: 14),
-              _LatestReadingCard(time: latestReadingTime, readings: latestReadings),
-            ],
-            const SizedBox(height: 20),
-
-            // Alerts + schedules
-            if (wide)
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: _AlertsCard(alerts: alerts)),
-                  const SizedBox(width: 16),
-                  Expanded(child: _SchedulesCard(schedules: schedules, onViewAll: onOpenSchedule)),
-                ],
-              )
-            else ...[
-              _AlertsCard(alerts: alerts),
-              const SizedBox(height: 14),
-              _SchedulesCard(schedules: schedules, onViewAll: onOpenSchedule),
-            ],
-
-            const SizedBox(height: 18),
-            // Quick summary row
-            GridView.count(
-              crossAxisCount: wide ? 4 : (medium ? 2 : 2),
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-              childAspectRatio: wide ? 1.5 : 1.35,
-              children: [
-                _StatCard(icon: Icons.water_drop_outlined, label: 'Tank capacity', value: tankCapacity, color: colors.primaryContainer, onColor: colors.onPrimaryContainer),
-                _StatCard(icon: Icons.science_outlined, label: 'Latest pH', value: '7.2', color: colors.tertiaryContainer, onColor: colors.onTertiaryContainer),
-                _StatCard(icon: Icons.notifications_active_outlined, label: 'Active alerts', value: '', color: colors.secondaryContainer, onColor: colors.onSecondaryContainer),
-                _StatCard(icon: Icons.event_note_outlined, label: 'Upcoming', value: '', color: colors.surfaceContainerHighest, onColor: colors.onSurface),
               ],
-            ),
-          ],
+            );
+          },
         );
       },
     );
+  }
+
+  static bool _phOk(double? v) => v != null && v >= 6.5 && v <= 7.8;
+  static bool _ammoniaOk(double? v) => v != null && v <= 0.02;
+  static bool _tempOk(double? v) => v != null && v >= 22 && v <= 28;
+
+  static String _qualityLabel(dynamic log) {
+    if (log == null) return 'No data';
+    final ok = _phOk(log.ph) && _ammoniaOk(log.ammoniaPpm) && _tempOk(log.temperatureC);
+    return ok ? 'Good' : 'Attention';
+  }
+
+  static String _qualityNote(dynamic log) {
+    if (log == null) return 'Log your first water reading to see aquarium health insights.';
+    final ok = _phOk(log.ph) && _ammoniaOk(log.ammoniaPpm) && _tempOk(log.temperatureC);
+    return ok
+        ? 'Latest pH, ammonia, and temperature are within a healthy range.'
+        : 'One or more readings need attention. Check pH, ammonia, or temperature.';
   }
 }
 
@@ -231,7 +260,8 @@ class _WaterQualityCard extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final isGood = waterQuality.toLowerCase() == 'good';
-    final statusColor = isGood ? const Color(0xFF2E9B7A) : const Color(0xFFF4B24C);
+    final isNoData = waterQuality.toLowerCase() == 'no data';
+    final statusColor = isGood ? const Color(0xFF2E9B7A) : (isNoData ? colors.outline : const Color(0xFFF4B24C));
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(20),
@@ -255,10 +285,10 @@ class _WaterQualityCard extends StatelessWidget {
             const SizedBox(height: 14),
             ClipRRect(
               borderRadius: BorderRadius.circular(999),
-              child: LinearProgressIndicator(value: isGood ? 0.86 : 0.55, minHeight: 8, backgroundColor: colors.surfaceContainerHighest, color: statusColor),
+              child: LinearProgressIndicator(value: isNoData ? 0.1 : (isGood ? 0.86 : 0.55), minHeight: 8, backgroundColor: colors.surfaceContainerHighest, color: statusColor),
             ),
             const SizedBox(height: 8),
-            Text('Overall stability: ', style: text.bodySmall?.copyWith(color: colors.onSurfaceVariant)),
+            Text('Overall stability: ${isGood ? "Stable" : (isNoData ? "Waiting for data" : "Needs attention")}', style: text.bodySmall?.copyWith(color: colors.onSurfaceVariant)),
           ],
         ),
       ),
@@ -293,7 +323,7 @@ class _LatestReadingCard extends StatelessWidget {
                 Icon(Icons.science_outlined, color: colors.primary),
                 const SizedBox(width: 10),
                 Expanded(child: Text('Latest reading', style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
-                Text(time, style: text.bodySmall?.copyWith(color: colors.onSurfaceVariant)),
+                Flexible(child: Text(time, textAlign: TextAlign.right, style: text.bodySmall?.copyWith(color: colors.onSurfaceVariant))),
               ],
             ),
             const SizedBox(height: 14),
@@ -452,7 +482,7 @@ class _CountBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(color: colors.secondaryContainer, borderRadius: BorderRadius.circular(999)),
-      child: Text('', style: TextStyle(color: colors.onSecondaryContainer, fontWeight: FontWeight.w700)),
+      child: Text('$count', style: TextStyle(color: colors.onSecondaryContainer, fontWeight: FontWeight.w700)),
     );
   }
 }
