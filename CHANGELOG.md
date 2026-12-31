@@ -4,6 +4,26 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [eb39bac] - 2026-12-31 15:46:00 IST
+
+- **Progression**: `95c96a2` --> `a2281d3` --> `eb39bac`
+- **Old Commit Hash**: `95c96a2` (changelog commit: `a2281d3`)
+- **New Commit Hash**: `eb39bac`
+- **Timestamp (IST)**: `2026-12-31 15:46:00 IST`
+- **Commit Message**: `docs(assets): add milestone screenshots and keylogger logs`
+
+### Progression Summary
+Captured and added all six milestone screenshots (01-app-shell.png through 06-final-dashboard.png) in assets/screenshots/ from the live web preview.
+Committed the session keylogger log files under setup/keylogger/Windows/logs/.
+Large release binaries (apk/aquapet-1.0.0.apk and apk/aquapet-1.0.0.aab) remain local because GitHub HTTPS push timed out with HTTP 408 on >50 MB blobs.
+
+### Keylogger Report
+Latest keylogger log is setup/keylogger/Windows/logs/2026-12-31__15-00-45.log capturing the user requests for all milestones, milestone screenshots, and committing/pushing all files.
+Committed files match the requested milestone screenshots and keylogger logs.
+No Source-Code Dart files were modified in this commit.
+
+---
+
 ## [95c96a2] - 2026-12-31 14:52:55 IST
 
 - **Progression**: `b9671c5` --> `3905c5c` --> `95c96a2`
