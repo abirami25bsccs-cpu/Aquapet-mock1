@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [85a46c4] - 2026-12-31 13:35:04 IST
+
+- **Progression**: `7619c62` --> `62f6cb9` --> `85a46c4`
+- **Old Commit Hash**: `7619c62`
+- **New Commit Hash**: `85a46c4`
+- **Timestamp (IST)**: 2026-12-31 13:35:04 IST
+- **Commit Message**: `feat(alerts): add automatic water quality threshold alerts and dashboard highlights`
+
+### Progression Summary
+Added WaterQualityAlertService with safe, warning, and dangerous thresholds for pH, ammonia, and temperature.
+Alerts are now generated automatically from the latest saved reading and sorted with dangerous alerts first.
+Dashboard highlights dangerous or out-of-range reading tiles, shows a danger banner, updates the health summary, and displays an empty state when all readings are safe.
+Added unit and widget tests for threshold classification and dashboard danger highlighting; flutter analyze and all 7 tests pass.
+
+### Keylogger Report
+Latest Windows keylogger log remains setup/keylogger/Windows/logs/2026-12-31__13-02-26.log (from the previous history-screen prompt); no newer log file was created for this prompt.
+Comparison is based on the committed code changes only: threshold alert service, dashboard alert/highlight wiring, and new tests.
+No secrets or keylogger log files were included in this commit.
+
+---
+
 ## [7619c62] - 2026-12-31 13:23:47 IST
 
 - **Progression**: `a853165` --> `e403c0e` --> `7619c62`
