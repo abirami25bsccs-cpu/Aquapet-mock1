@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [36814bb] - 2026-12-31 18:13:32 IST
+
+- **Progression**: `dddaecb` --> `36814bb`
+- **Old Commit Hash**: `dddaecb`
+- **New Commit Hash**: `36814bb`
+- **Timestamp (IST)**: `2026-12-31 18:13:32 IST`
+- **Commit Message**: `feat(inhabitants): add fish compatibility checker`
+
+### Progression Summary
+Added FishCompatibilityService with a local list of common fish and invertebrates, including water type, temperament, tank size, and incompatible pairs.
+Added a Fish compatibility card on tank details that shows Compatible, Warning, Conflict, or Check manually, with reasons and tank mate suggestions.
+Added a live compatibility preview in the add/edit inhabitant form so users see conflicts before saving.
+Added fish compatibility unit and widget tests; flutter analyze is clean and all 19 tests pass.
+
+### Keylogger Report
+Latest log setup/keylogger/Windows/logs/2026-12-31__18-02-54.log records the request that the fish compatibility feature is missing.
+The commit adds the compatibility checker, the tank detail card, the form preview, and tests that match that request.
+No secrets or unrelated files were included.
+
+---
+
 ## [f969a43] - 2026-12-31 17:40:50 IST
 
 - **Progression**: `46ce97e` --> `8201a1d` --> `f969a43`
