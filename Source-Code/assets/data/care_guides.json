@@ -1,12 +1,50 @@
-﻿[
+[
   {
     "id": "water-basics",
+    "category": "Water",
     "title": "Healthy water basics",
-    "body": "Keep ammonia and nitrite at 0 ppm. Do regular partial water changes."
+    "body": "Keep ammonia and nitrite at 0 ppm. Do regular partial water changes of 10-25% each week."
   },
   {
     "id": "temperature",
+    "category": "Water",
     "title": "Temperature stability",
-    "body": "Avoid sudden temperature swings. Check heater and thermometer weekly."
+    "body": "Most tropical fish prefer 22-28 °C. Avoid sudden temperature swings and check the heater weekly."
+  },
+  {
+    "id": "cycling",
+    "category": "Setup",
+    "title": "Tank cycling",
+    "body": "Cycle a new tank before adding many fish. Wait until ammonia and nitrite read 0 ppm and nitrate appears."
+  },
+  {
+    "id": "feeding",
+    "category": "Feeding",
+    "title": "Feeding wisely",
+    "body": "Feed small amounts your fish finish in 1-2 minutes. Remove uneaten food to keep water clean."
+  },
+  {
+    "id": "ph",
+    "category": "Water",
+    "title": "pH in range",
+    "body": "Most community fish do well at pH 6.5-7.8. Change pH slowly; sudden swings stress fish."
+  },
+  {
+    "id": "ammonia-spike",
+    "category": "Troubleshooting",
+    "title": "Ammonia spike",
+    "body": "If ammonia is above 0.25 ppm, do a 30-50% water change, reduce feeding, and retest daily."
+  },
+  {
+    "id": "filter-care",
+    "category": "Maintenance",
+    "title": "Filter care",
+    "body": "Rinse filter media in tank water, not tap water, so good bacteria stay alive. Clean monthly."
+  },
+  {
+    "id": "cloudy-water",
+    "category": "Troubleshooting",
+    "title": "Cloudy water",
+    "body": "Milky water often means a bacteria bloom in new tanks. Reduce feeding and wait for it to clear."
   }
 ]

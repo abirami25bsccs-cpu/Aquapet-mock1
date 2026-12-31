@@ -2,10 +2,14 @@
 
 import '../widgets/common/theme_mode_button.dart';
 import '../services/alerts/water_quality_alert_service.dart';
+import '../services/notifications/notification_service.dart';
 import '../services/storage/feeding_store.dart';
+import '../services/storage/maintenance_store.dart';
 import '../services/storage/reading_store.dart';
+import '../services/storage/tank_store.dart';
 import 'parameters/add_water_reading_screen.dart';
 import 'parameters/parameter_history_screen.dart';
+import 'settings/settings_screen.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({
@@ -27,8 +31,9 @@ class DashboardScreen extends StatelessWidget {
     return '$date, $time';
   }
 
-  void _markFeedingCompleted(BuildContext context, String id) {
-    FeedingStore.instance.markCompleted(id);
+  void _markFeedingCompleted(BuildContext context, String id) async {
+    await FeedingStore.instance.markCompleted(id);
+    if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Feeding marked as completed')));
   }
 
@@ -37,8 +42,9 @@ class DashboardScreen extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
 
-    const tankName = 'Living Room Reef';
-    const tankCapacity = '120 L';
+    final featuredTank = TankStore.instance.tanks.isEmpty ? null : TankStore.instance.tanks.first;
+    final tankName = featuredTank?.name ?? 'Living Room Reef';
+    final tankCapacity = '${(featuredTank?.volumeLiters ?? 120).toStringAsFixed(0)} L';
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -46,7 +52,12 @@ class DashboardScreen extends StatelessWidget {
         final medium = constraints.maxWidth >= 680;
 
         return AnimatedBuilder(
-          animation: Listenable.merge([ReadingStore.instance, FeedingStore.instance]),
+          animation: Listenable.merge([
+            ReadingStore.instance,
+            FeedingStore.instance,
+            MaintenanceStore.instance,
+            TankStore.instance,
+          ]),
           builder: (context, _) {
             final latest = ReadingStore.instance.latest;
             final readingsCount = ReadingStore.instance.readings.length;
@@ -73,12 +84,14 @@ class DashboardScreen extends StatelessWidget {
                 )
                 .toList();
             final schedules = [
-              const _ScheduleItem('Water change', 'Tomorrow, 9:00 AM', Icons.water_drop_outlined),
-              const _ScheduleItem('Water test', 'Fri, 6:00 PM', Icons.science_outlined),
+              ...MaintenanceStore.instance.activeTasks.map(
+                (t) => _ScheduleItem(t.title, _fmtDateTime(context, t.dueAt), Icons.task_alt_outlined),
+              ),
               ...FeedingStore.instance.upcoming.map(
                 (f) => _ScheduleItem(f.title, _fmtDateTime(context, f.scheduledAt), Icons.restaurant_outlined, feedingId: f.id),
               ),
             ];
+            final reminders = NotificationService.dueReminders();
 
             return ListView(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
@@ -101,9 +114,24 @@ class DashboardScreen extends StatelessWidget {
                         ],
                       ),
                     ),
+                    const SizedBox(width: 4),
+                    IconButton.filledTonal(
+                      tooltip: 'Settings',
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => SettingsScreen(themeMode: themeMode, onThemeModeChanged: onThemeModeChanged),
+                        ),
+                      ),
+                      icon: const Icon(Icons.settings_outlined),
+                    ),
+                    const SizedBox(width: 8),
                     ThemeModeButton(themeMode: themeMode, onChanged: onThemeModeChanged),
                   ],
                 ),
+                if (reminders.isNotEmpty) ...[
+                  const SizedBox(height: 14),
+                  _RemindersBanner(reminders: reminders),
+                ],
                 const SizedBox(height: 20),
                 Container(
                   padding: EdgeInsets.all(wide ? 24 : 20),
@@ -131,7 +159,7 @@ class DashboardScreen extends StatelessWidget {
                             const SizedBox(height: 10),
                             Text(tankName, style: text.headlineSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
                             const SizedBox(height: 8),
-                            const Wrap(
+                            Wrap(
                               spacing: 10,
                               runSpacing: 10,
                               children: [
@@ -218,7 +246,7 @@ class DashboardScreen extends StatelessWidget {
                   crossAxisSpacing: 12,
                   childAspectRatio: wide ? 1.5 : 1.35,
                   children: [
-                    const _StatCard(icon: Icons.water_drop_outlined, label: 'Tank capacity', value: tankCapacity, color: Color(0xFFD7F0F5), onColor: Color(0xFF0A5D73)),
+                    _StatCard(icon: Icons.water_drop_outlined, label: 'Tank capacity', value: tankCapacity, color: const Color(0xFFD7F0F5), onColor: const Color(0xFF0A5D73)),
                     _StatCard(icon: Icons.science_outlined, label: 'Readings saved', value: '$readingsCount', color: colors.tertiaryContainer, onColor: colors.onTertiaryContainer),
                     _StatCard(
                       icon: Icons.notifications_active_outlined,
@@ -645,6 +673,47 @@ class _StatCard extends StatelessWidget {
           const SizedBox(height: 10),
           Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800, color: onColor)),
           Text(label, style: text.bodyMedium?.copyWith(color: onColor.withValues(alpha: 0.85))),
+        ],
+      ),
+    );
+  }
+}
+
+class _RemindersBanner extends StatelessWidget {
+  const _RemindersBanner({required this.reminders});
+  final List<ReminderItem> reminders;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final hasOverdue = reminders.any((r) => r.overdue);
+    final color = hasOverdue ? const Color(0xFFE06262) : const Color(0xFFF4B24C);
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(hasOverdue ? Icons.notifications_active_rounded : Icons.notifications_outlined, size: 20, color: color),
+              const SizedBox(width: 8),
+              Text(
+                hasOverdue ? 'Reminders: action needed' : 'Reminders',
+                style: text.titleSmall?.copyWith(fontWeight: FontWeight.w800, color: hasOverdue ? const Color(0xFFB3261E) : null),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          for (final r in reminders.take(3))
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text('${r.title} — ${r.detail}', style: text.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+            ),
         ],
       ),
     );

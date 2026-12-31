@@ -4,6 +4,12 @@ import 'screens/dashboard_screen.dart';
 import 'screens/guide_screen.dart';
 import 'screens/schedule_screen.dart';
 import 'screens/tanks_screen.dart';
+import 'services/storage/feeding_store.dart';
+import 'services/storage/inhabitant_store.dart';
+import 'services/storage/maintenance_store.dart';
+import 'services/storage/preferences_service.dart';
+import 'services/storage/reading_store.dart';
+import 'services/storage/tank_store.dart';
 import 'theme/app_theme.dart';
 
 class AquapetApp extends StatefulWidget {
@@ -16,6 +22,23 @@ class AquapetApp extends StatefulWidget {
 class _AquapetAppState extends State<AquapetApp> {
   ThemeMode _themeMode = ThemeMode.system;
   int _selectedIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _initStores();
+  }
+
+  Future<void> _initStores() async {
+    await TankStore.instance.load();
+    await ReadingStore.instance.load();
+    await FeedingStore.instance.load();
+    await MaintenanceStore.instance.load();
+    await InhabitantStore.instance.load();
+    final savedTheme = await PreferencesService.instance.loadThemeMode();
+    if (!mounted) return;
+    setState(() => _themeMode = savedTheme);
+  }
 
   void _setThemeMode(ThemeMode mode) => setState(() => _themeMode = mode);
 

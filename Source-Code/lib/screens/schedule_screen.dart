@@ -1,9 +1,13 @@
-﻿import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models/feeding_task.dart';
+import '../models/maintenance_task.dart';
 import '../services/storage/feeding_store.dart';
+import '../services/storage/maintenance_store.dart';
+import '../services/storage/tank_store.dart';
 import '../widgets/common/theme_mode_button.dart';
 import 'schedule/add_feeding_screen.dart';
+import 'schedule/add_task_screen.dart';
 
 class ScheduleScreen extends StatelessWidget {
   const ScheduleScreen({super.key, required this.themeMode, required this.onThemeModeChanged});
@@ -21,17 +25,23 @@ class ScheduleScreen extends StatelessWidget {
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AddFeedingScreen()));
   }
 
+  Future<void> _openAddTask(BuildContext context, {MaintenanceTask? task}) async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => AddTaskScreen(task: task)));
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
 
     return AnimatedBuilder(
-      animation: FeedingStore.instance,
+      animation: Listenable.merge([FeedingStore.instance, MaintenanceStore.instance, TankStore.instance]),
       builder: (context, _) {
         final upcoming = FeedingStore.instance.upcoming;
         final completed = FeedingStore.instance.completed;
         final now = DateTime.now();
+        final activeTasks = MaintenanceStore.instance.activeTasks;
+        final overdueCount = MaintenanceStore.instance.overdue(now).length;
 
         return ListView(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
@@ -45,10 +55,21 @@ class ScheduleScreen extends StatelessWidget {
             const SizedBox(height: 6),
             Text('Stay on top of feeding times, water changes, and tests.', style: text.bodyMedium?.copyWith(color: colors.onSurfaceVariant)),
             const SizedBox(height: 18),
-            FilledButton.icon(
-              onPressed: () => _openAddFeeding(context),
-              icon: const Icon(Icons.add_rounded),
-              label: const Text('Add feeding time'),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                FilledButton.icon(
+                  onPressed: () => _openAddFeeding(context),
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('Add feeding time'),
+                ),
+                FilledButton.tonalIcon(
+                  onPressed: () => _openAddTask(context),
+                  icon: const Icon(Icons.add_task_outlined),
+                  label: const Text('Add care task'),
+                ),
+              ],
             ),
             const SizedBox(height: 22),
             Row(
@@ -74,8 +95,9 @@ class ScheduleScreen extends StatelessWidget {
                   task: task,
                   timeText: _fmtDateTime(context, task.scheduledAt),
                   overdue: !task.scheduledAt.isAfter(now),
-                  onCompleted: () {
-                    FeedingStore.instance.markCompleted(task.id);
+                  onCompleted: () async {
+                    await FeedingStore.instance.markCompleted(task.id);
+                    if (!context.mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${task.title} marked as completed')));
                   },
                 ),
@@ -85,7 +107,7 @@ class ScheduleScreen extends StatelessWidget {
               const SizedBox(height: 18),
               Row(
                 children: [
-                  Icon(Icons.check_circle_outline_rounded, color: const Color(0xFF2E9B7A)),
+                  const Icon(Icons.check_circle_outline_rounded, color: Color(0xFF2E9B7A)),
                   const SizedBox(width: 10),
                   Expanded(child: Text('Completed feedings', style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800))),
                   _Badge(count: completed.length),
@@ -103,13 +125,53 @@ class ScheduleScreen extends StatelessWidget {
                 const SizedBox(height: 8),
               ],
             ],
-            const SizedBox(height: 20),
-            Text('Other care tasks', style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 22),
+            Row(
+              children: [
+                Icon(Icons.build_circle_outlined, color: colors.primary),
+                const SizedBox(width: 10),
+                Expanded(child: Text('Care tasks', style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800))),
+                if (overdueCount > 0)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(color: const Color(0xFFE06262).withValues(alpha: 0.16), borderRadius: BorderRadius.circular(999)),
+                    child: Text('$overdueCount overdue', style: const TextStyle(color: Color(0xFFB3261E), fontWeight: FontWeight.w700, fontSize: 12)),
+                  )
+                else
+                  _Badge(count: activeTasks.length),
+              ],
+            ),
             const SizedBox(height: 10),
-            _TaskTile(icon: Icons.water_drop_outlined, title: 'Water change', subtitle: 'Keep water fresh and safe', color: colors.primaryContainer, iconColor: colors.onPrimaryContainer),
-            const SizedBox(height: 10),
-            _TaskTile(icon: Icons.science_outlined, title: 'Water test', subtitle: 'Check pH, ammonia, nitrite, nitrate', color: colors.tertiaryContainer, iconColor: colors.onTertiaryContainer),
-            const SizedBox(height: 20),
+            if (activeTasks.isEmpty)
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Text('No care tasks yet. Add a water change, filter clean, or water test task.',
+                      style: text.bodyMedium?.copyWith(color: colors.onSurfaceVariant)),
+                ),
+              )
+            else
+              for (final task in activeTasks) ...[
+                _TaskCard(
+                  task: task,
+                  timeText: _fmtDateTime(context, task.dueAt),
+                  overdue: task.isOverdue(now),
+                  tankName: task.tankId == null ? null : TankStore.instance.byId(task.tankId!)?.name,
+                  onCompleted: () async {
+                    await MaintenanceStore.instance.markCompleted(task.id);
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${task.title} marked done')));
+                  },
+                  onEdit: () => _openAddTask(context, task: task),
+                  onDelete: () async {
+                    await MaintenanceStore.instance.removeTask(task.id);
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${task.title} removed')));
+                  },
+                ),
+                const SizedBox(height: 10),
+              ],
+            const SizedBox(height: 12),
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(18),
@@ -117,7 +179,7 @@ class ScheduleScreen extends StatelessWidget {
                   children: [
                     Icon(Icons.info_outline, color: colors.primary),
                     const SizedBox(width: 12),
-                    Expanded(child: Text('Add a tank first, then schedule care tasks. Reminders will appear here.', style: text.bodyMedium)),
+                    Expanded(child: Text('Completed tasks are saved to your history and repeat automatically when a frequency is set.', style: text.bodyMedium)),
                   ],
                 ),
               ),
@@ -208,27 +270,93 @@ class _FeedingCard extends StatelessWidget {
   }
 }
 
-class _TaskTile extends StatelessWidget {
-  const _TaskTile({required this.icon, required this.title, required this.subtitle, required this.color, required this.iconColor});
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final Color color;
-  final Color iconColor;
+class _TaskCard extends StatelessWidget {
+  const _TaskCard({
+    required this.task,
+    required this.timeText,
+    required this.overdue,
+    required this.onCompleted,
+    required this.onEdit,
+    required this.onDelete,
+    this.tankName,
+  });
+
+  final MaintenanceTask task;
+  final String timeText;
+  final bool overdue;
+  final VoidCallback onCompleted;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+  final String? tankName;
+
+  IconData get _icon => switch (task.taskType) {
+        'water_change' => Icons.water_drop_outlined,
+        'filter_clean' => Icons.cleaning_services_outlined,
+        'test_water' => Icons.science_outlined,
+        _ => Icons.task_alt_outlined,
+      };
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
     return Card(
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        leading: Container(
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(12)),
-          child: Icon(icon, color: iconColor),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(color: colors.tertiaryContainer, borderRadius: BorderRadius.circular(12)),
+                  child: Icon(_icon, color: colors.onTertiaryContainer),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(task.title, style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 2),
+                      Text(
+                        [
+                          timeText,
+                          ?tankName,
+                          if (task.frequencyDays != null) 'every ${task.frequencyDays} days',
+                        ].join(' · '),
+                        style: text.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+                      ),
+                    ],
+                  ),
+                ),
+                if (overdue)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(color: const Color(0xFFE06262).withValues(alpha: 0.16), borderRadius: BorderRadius.circular(999)),
+                    child: const Text('Overdue', style: TextStyle(color: Color(0xFFB3261E), fontWeight: FontWeight.w700, fontSize: 11)),
+                  )
+                else if (task.reminderEnabled)
+                  Icon(Icons.notifications_active_outlined, size: 18, color: colors.primary),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                IconButton(tooltip: 'Edit task', onPressed: onEdit, icon: const Icon(Icons.edit_outlined)),
+                IconButton(tooltip: 'Delete task', onPressed: onDelete, icon: Icon(Icons.delete_outline, color: colors.error)),
+                const SizedBox(width: 4),
+                FilledButton.tonalIcon(
+                  onPressed: onCompleted,
+                  icon: const Icon(Icons.check_rounded),
+                  label: const Text('Mark done'),
+                ),
+              ],
+            ),
+          ],
         ),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-        subtitle: Text(subtitle),
-        trailing: const Icon(Icons.chevron_right),
       ),
     );
   }

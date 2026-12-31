@@ -1,9 +1,22 @@
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/feeding_task.dart';
+import 'preferences_service.dart';
 
 class FeedingStore extends ChangeNotifier {
   FeedingStore._() {
+    _seed();
+  }
+
+  static final FeedingStore instance = FeedingStore._();
+  static const _storageKey = 'aquapet.feedingTasks';
+
+  final List<FeedingTask> _tasks = [];
+  bool _loaded = false;
+
+  void _seed() {
     final base = DateTime.now();
     final rounded = DateTime(base.year, base.month, base.day, base.hour, base.minute);
     _tasks.addAll([
@@ -24,10 +37,6 @@ class FeedingStore extends ChangeNotifier {
     ]);
   }
 
-  static final FeedingStore instance = FeedingStore._();
-
-  final List<FeedingTask> _tasks = [];
-
   List<FeedingTask> get tasks => List.unmodifiable(_tasks);
 
   /// Pending feedings, soonest first.
@@ -46,20 +55,58 @@ class FeedingStore extends ChangeNotifier {
 
   FeedingTask? get next => upcoming.isEmpty ? null : upcoming.first;
 
-  void add(FeedingTask task) {
-    _tasks.add(task);
+  Future<void> load() async {
+    if (_loaded) return;
+    final raw = await PreferencesService.instance.getString(_storageKey);
+    if (raw != null && raw.trim().isNotEmpty) {
+      try {
+        final decoded = jsonDecode(raw) as List<dynamic>;
+        final loaded = decoded.map((e) => FeedingTask.fromJson(e as Map<String, dynamic>)).toList();
+        if (loaded.isNotEmpty) {
+          _tasks
+            ..clear()
+            ..addAll(loaded);
+        }
+      } catch (_) {
+        // Keep seed data.
+      }
+    }
+    _loaded = true;
     notifyListeners();
   }
 
-  void markCompleted(String id, {DateTime? completedAt}) {
+  Future<void> _persist() async {
+    await PreferencesService.instance.setString(
+      _storageKey,
+      jsonEncode(_tasks.map((t) => t.toJson()).toList()),
+    );
+  }
+
+  Future<void> add(FeedingTask task) async {
+    _tasks.add(task);
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> markCompleted(String id, {DateTime? completedAt}) async {
     final index = _tasks.indexWhere((t) => t.id == id);
     if (index == -1 || _tasks[index].isCompleted) return;
     _tasks[index] = _tasks[index].copyWith(completedAt: completedAt ?? DateTime.now());
     notifyListeners();
+    await _persist();
   }
 
-  void clear() {
+  Future<void> clear() async {
     _tasks.clear();
     notifyListeners();
+    await _persist();
+  }
+
+  Future<void> reset() async {
+    _tasks.clear();
+    _seed();
+    _loaded = true;
+    notifyListeners();
+    await _persist();
   }
 }
