@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [a853165] - 2026-12-31 13:09:34 IST
+
+- **Progression**: 395cf0a --> 853165
+- **Old Commit Hash**: 395cf0a
+- **New Commit Hash**: 853165
+- **Timestamp (IST)**: 2026-12-31 13:09:34 IST
+- **Commit Message**: eat(readings): add pH ammonia temperature water reading entry
+
+### Progression Summary
+Added an "Add water reading" screen for pH, ammonia, and temperature with clear units and a date/time picker.
+Implemented input validation (required numeric values and safe ranges) before saving readings.
+Saved readings to an in-memory store and updated the dashboard to show the latest reading, count, and water-quality status.
+Verified the Source-Code project with flutter analyze and flutter test (all passing).
+
+### Keylogger Report
+Latest Windows keylogger log file present: setup/keylogger/Windows/logs/2026-12-31__13-02-26.log (newer log files also exist in the same folder); log contents were not read.
+Comparison is based on the committed code changes only (water-reading form, validation, dashboard wiring, and storage helper).
+No keylogger log contents were accessed or included in this report.
+
+---
+
 ## [9c17036] - 2026-12-31 12:28:04 IST
 
 - **Progression**: 2b4a70 --> 9c17036
@@ -67,4 +88,5 @@ Its newest log, 2026-12-10__22-20-26.log, records the VS Code edits and git add/
 No root-path keylog matched this commit; start the promoted keylogger/Windows copy to populate that folder.
 
 ---
+
 
